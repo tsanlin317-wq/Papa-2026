@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Clothing Tracker</title>
+    <style>
+        :root { --primary: #2ecc71; --accent: #3498db; --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        .card { background: var(--card); padding: 20px; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        h2 { color: var(--primary); text-align: center; font-size: 1.2rem; }
+        input { width: 90%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #2c2c2c; color: white; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-add { background: var(--primary); color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85rem; }
+        th, td { padding: 10px; border: 1px solid #333; text-align: left; }
+        th { background: #2c2c2c; color: var(--primary); }
+        .sell-input { width: 50px; padding: 5px; margin-right: 5px; border-radius: 4px; border: 1px solid #555; background: #121212; color: white; }
+        .btn-sell { background: var(--accent); color: white; padding: 6px 10px; border-radius: 5px; border: none; cursor: pointer; }
+        .badge { padding: 3px 6px; border-radius: 4px; font-weight: bold; font-size: 0.75rem; }
+        .instock { background: #27ae60; }
+        .out { background: #e74c3c; }
+        .history-card { background: #1a1a1a; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>👕 အထည်စာရင်းသွင်းရန်</h2>
+        <input type="text" id="itemName" placeholder="အကျီအမည် (ဥပမာ-အကျီတို)">
+        <div style="display: flex; gap: 5px;">
+            <input type="number" id="buyP" placeholder="ဝယ်ဈေး">
+            <input type="number" id="sellP" placeholder="ရောင်းဈေး">
+        </div>
+        <input type="number" id="qty" placeholder="အရေအတွက်">
+        <button class="btn btn-add" onclick="updateInventory()">ပစ္စည်းထည့်မည် ✨</button>
+    </div>
+
+    <div class="card">
+        <h2>📦 လက်ကျန်စာရင်း</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>အမည်</th>
+                        <th>လက်ကျန်</th>
+                        <th>ရောင်းမည်</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card history-card">
+        <h2 style="color:var(--accent)">📊 အရောင်းမှတ်တမ်း (Sales History)</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ရက်စွဲ</th>
+                        <th>အမည်</th>
+                        <th>အရေအတွက်</th>
+                        <th>အမြတ်</th>
+                    </tr>
+                </thead>
+                <tbody id="salesHistory"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateInventory() {
+        const name = document.getElementById('itemName').value.trim();
+        const buy = parseFloat(document.getElementById('buyP').value);
+        const sell = parseFloat(document.getElementById('sellP').value);
+        const qty = parseInt(document.getElementById('qty').value);
+
+        if (!name || !buy || !sell || !qty) return alert("ဖြည့်ပါ");
+
+        let items = JSON.parse(localStorage.getItem('clothStore')) || [];
+        const existingIdx = items.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
+
+        if (existingIdx > -1) {
+            // အမည်တူရင် အရေအတွက်ကို ပေါင်းမယ်
+            items[existingIdx].qty += qty;
+            items[existingIdx].buy = buy; // ဈေးနှုန်းအသစ်ဖြစ်နိုင်လို့ update လုပ်ပေးမယ်
+            items[existingIdx].sell = sell;
+        } else {
+            items.push({ id: Date.now(), name, buy, sell, qty });
+        }
+
+        localStorage.setItem('clothStore', JSON.stringify(items));
+        clearInputs();
+        showData();
+    }
+
+    function sellItem(id) {
+        const sellQtyInput = document.getElementById(`sell-qty-${id}`);
+        const sellQty = parseInt(sellQtyInput.value);
+        if (!sellQty || sellQty <= 0) return alert("အရေအတွက်မှန်အောင် ရိုက်ပါ");
+
+        let items = JSON.parse(localStorage.getItem('clothStore')) || [];
+        let sales = JSON.parse(localStorage.getItem('clothSales')) || [];
+        const idx = items.findIndex(i => i.id === id);
+
+        if (items[idx].qty >= sellQty) {
+            const profit = (items[idx].sell - items[idx].buy) * sellQty;
+            const date = new Date().toLocaleDateString('en-GB');
+
+            // Stock လျော့မယ်
+            items[idx].qty -= sellQty;
+            
+            // Sales မှတ်တမ်းသွင်းမယ်
+            sales.unshift({ date, name: items[idx].name, qty: sellQty, profit });
+
+            localStorage.setItem('clothStore', JSON.stringify(items));
+            localStorage.setItem('clothSales', JSON.stringify(sales));
+            showData();
+        } else {
+            alert("လက်ကျန်မလောက်ပါ");
+        }
+    }
+
+    function showData() {
+        const items = JSON.parse(localStorage.getItem('clothStore')) || [];
+        const sales = JSON.parse(localStorage.getItem('clothSales')) || [];
+
+        document.getElementById('inventoryBody').innerHTML = items.map(i => `
+            <tr>
+                <td><b>${i.name}</b><br><small>💰 ${i.sell}</small></td>
+                <td><span class="badge ${i.qty > 0 ? 'instock' : 'out'}">${i.qty}</span></td>
+                <td>
+                    <input type="number" id="sell-qty-${i.id}" class="sell-input" placeholder="0">
+                    <button class="btn-sell" onclick="sellItem(${i.id})">ရောင်း</button>
+                </td>
+            </tr>
+        `).join('');
+
+        document.getElementById('salesHistory').innerHTML = sales.map(s => `
+            <tr>
+                <td>${s.date}</td>
+                <td>${s.name}</td>
+                <td>${s.qty}</td>
+                <td style="color:#2ecc71">+${s.profit}</td>
+            </tr>
+        `).join('');
+    }
+
+    function clearInputs() {
+        document.getElementById('itemName').value = '';
+        document.getElementById('buyP').value = '';
+        document.getElementById('sellP').value = '';
+        document.getElementById('qty').value = '';
+    }
+
+    showData();
+</script>
+
+</body>
+</html>
